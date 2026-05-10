@@ -20,7 +20,7 @@ export function Footer() {
             <li>
               <a href={`mailto:${site.contacts.email}`}>{site.contacts.email}</a>
             </li>
-            <li>{publicBusinessProfile.address.streetAddress}</li>
+            <li>{publicBusinessProfile.address.addressLocality}</li>
             <li>{publicBusinessProfile.openingHours.text}</li>
           </ul>
         </div>
@@ -31,11 +31,6 @@ export function Footer() {
             <li>
               <a href={site.socials.instagram} target="_blank" rel="noopener noreferrer">
                 Instagram
-              </a>
-            </li>
-            <li>
-              <a href={site.socials.vk} target="_blank" rel="noopener noreferrer">
-                VK
               </a>
             </li>
             <li>

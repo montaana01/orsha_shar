@@ -2,13 +2,7 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import { CategoryGrid } from '@/components/CategoryGrid';
 import { Button } from '@/components/Button';
-import {
-  publicBusinessProfile,
-  publicLinks,
-  publicPhones,
-  publicSocialLinks,
-  publicTrustFacts,
-} from '@/content/business';
+import { publicBusinessProfile, publicPhones, publicSocialLinks } from '@/content/business';
 import { categories as fallbackCategories } from '@/content/categories';
 import { homeFaqs } from '@/content/seo';
 import { site, telHref } from '@/content/site';
@@ -226,62 +220,6 @@ export default async function HomePage() {
               В пределах Орши и Бабинич в зависимости от суммы заказа. По району — платно.
             </p>
           </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="section__head">
-          <h2 className="section__title">Публичные данные о компании</h2>
-          <p className="section__subtitle">
-            Видимые контакты, адрес и часы работы, которые помогают быстро проверить бизнес.
-          </p>
-        </div>
-        <div className="grid">
-          <div className="panel">
-            <h3 className="panel__title">Адрес и часы</h3>
-            <ul className="featureList">
-              <li>{publicBusinessProfile.address.full}</li>
-              <li>{publicBusinessProfile.openingHours.text}</li>
-              {publicBusinessProfile.serviceAreas.map((item) => (
-                <li key={item}>Зона обслуживания: {item}</li>
-              ))}
-            </ul>
-          </div>
-          <div className="panel">
-            <h3 className="panel__title">Контакты и профили</h3>
-            <ul className="featureList">
-              {publicPhones.map((phone) => (
-                <li key={phone.number}>
-                  <a href={telHref(phone.number)}>
-                    {phone.label}: {phone.number}
-                  </a>
-                </li>
-              ))}
-              {publicLinks.map((link) => (
-                <li key={link.href}>
-                  <a href={link.href} target="_blank" rel="noopener noreferrer">
-                    {link.label}: {link.note ?? link.href}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="panel">
-            <h3 className="panel__title">Что усиливает доверие</h3>
-            <ul className="featureList">
-              {publicTrustFacts.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-        <div className="hero__actions" style={{ marginTop: 16 }}>
-          <Button href="/about" variant="secondary">
-            О компании
-          </Button>
-          <Button href="/delivery" variant="ghost">
-            Доставка и заказ
-          </Button>
         </div>
       </section>
 

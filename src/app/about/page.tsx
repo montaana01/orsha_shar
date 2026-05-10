@@ -5,7 +5,6 @@ import {
   publicPhones,
   publicServiceList,
   publicSocialLinks,
-  publicTrustFacts,
 } from '@/content/business';
 import { site, telHref } from '@/content/site';
 
@@ -75,104 +74,66 @@ export default function AboutPage() {
     <>
       <section className="section">
         <div className="section__head">
-          <h1 className="section__title">О компании Орша Шар</h1>
-          <p className="section__subtitle">
-            Публичные данные о компании, контакты и основные направления оформления в Орше.
-          </p>
+          <h1 className="section__title">О компании</h1>
         </div>
 
-        <div className="grid">
-          <div className="panel">
-            <h2 className="panel__title">Чем занимается компания</h2>
-            <p>
-              {publicBusinessProfile.displayName} — локальный сервис по шарам, фотозонам и декору в
-              Орше. В публичных профилях компания представлена как{' '}
-              {publicBusinessProfile.businessType.toLowerCase()}, а на сайте и в социальных профилях
-              показывает работы по оформлению праздников, фотозон и подарочных композиций.
-            </p>
-            <p className="muted">
-              Основной фокус — оформление праздников под заказ: от небольшого сюрприза до
-              полноценной фотозоны или тематического декора.
-            </p>
+        <div className="panel">
+          <div className="section__head">
+            <h2 className="section__title">Как связаться</h2>
           </div>
-
-          <div className="panel">
-            <h2 className="panel__title">Публичные данные</h2>
-            <ul className="featureList">
-              <li>
-                <strong>Адрес:</strong> {publicBusinessProfile.address.full}
-              </li>
-              <li>
-                <strong>Часы работы:</strong> {publicBusinessProfile.openingHours.text}
-              </li>
-              <li>
-                <strong>Сайт:</strong> {site.url}
-              </li>
-              <li>
-                <strong>Email:</strong> {site.contacts.email}
-              </li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="grid">
-          <div className="panel">
-            <h2 className="panel__title">Как связаться</h2>
-            <ul className="featureList">
-              {publicPhones.map((phone) => (
-                <li key={phone.number}>
-                  <a href={telHref(phone.number)}>
-                    <strong>{phone.label}:</strong> {phone.number}
+          <div className="aboutContacts">
+            <div className="aboutContacts__group">
+              <h3 className="aboutContacts__title">Телефоны и почта</h3>
+              <div className="aboutContactStack">
+                {publicPhones.map((phone) => (
+                  <a key={phone.number} className="aboutContactCard" href={telHref(phone.number)}>
+                    <span className="aboutContactCard__label">{phone.label}</span>
+                    <strong className="aboutContactCard__value">{phone.number}</strong>
                   </a>
-                </li>
-              ))}
-              <li>
-                <a href={`mailto:${site.contacts.email}`}>
-                  <strong>Почта:</strong> {site.contacts.email}
+                ))}
+                <a className="aboutContactCard" href={`mailto:${site.contacts.email}`}>
+                  <span className="aboutContactCard__label">Почта</span>
+                  <strong className="aboutContactCard__value">{site.contacts.email}</strong>
                 </a>
-              </li>
-            </ul>
-          </div>
+              </div>
+            </div>
 
-          <div className="panel">
-            <h2 className="panel__title">Где нас можно найти</h2>
-            <ul className="featureList">
-              {publicLinks.map((link) => (
-                <li key={link.href}>
-                  <a href={link.href} target="_blank" rel="noopener noreferrer">
-                    <strong>{link.label}:</strong> {link.note ?? link.href}
+            <div className="aboutContacts__group">
+              <h3 className="aboutContacts__title">Сайт и соцсети</h3>
+              <div className="aboutLinkStack">
+                {publicLinks.map((link) => (
+                  <a
+                    key={link.href}
+                    className="aboutLinkRow"
+                    href={link.href}
+                    target={link.href.startsWith(site.url) ? undefined : '_blank'}
+                    rel={link.href.startsWith(site.url) ? undefined : 'noopener noreferrer'}
+                  >
+                    <span>{link.label}</span>
+                    <strong>{link.note ?? link.href}</strong>
                   </a>
-                </li>
-              ))}
-            </ul>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
-      </section>
 
-      <section className="section">
-        <div className="grid">
-          <div className="panel">
-            <h2 className="panel__title">Что можно заказать</h2>
-            <ul className="featureList">
-              {publicServiceList.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
+        <section className="section">
+          <div className="section__head">
+            <h2 className="section__title">Что можно заказать</h2>
           </div>
-
-          <div className="panel">
-            <h2 className="panel__title">Почему это повышает доверие</h2>
-            <ul className="featureList">
-              {publicTrustFacts.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
+          <div className="aboutServices">
+            {publicServiceList.map((item) => (
+              <article key={item} className="aboutService">
+                <h3 className="aboutService__title">{item}</h3>
+                <p className="aboutService__meta">
+                  Можно использовать фото с сайта или социальных профилей как ориентир при заказе.
+                </p>
+              </article>
+            ))}
           </div>
-        </div>
+        </section>
       </section>
-
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}

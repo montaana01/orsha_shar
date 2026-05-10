@@ -181,7 +181,7 @@ export default async function CategoryPage({ params }: Props) {
           <div className="section__head">
             <h2 className="section__title">Фото</h2>
             <p className="section__subtitle">
-              Примеры работ по этой категории. Можно использовать как референсы при заказе.
+              Примеры работ. Можно использовать как референсы при заказе.
             </p>
           </div>
           <Gallery images={imageUrls} altPrefix={category.title} />
@@ -193,8 +193,8 @@ export default async function CategoryPage({ params }: Props) {
           <div>
             <h3 className="panel__title">Сформировать заявку</h3>
             <p className="muted">
-              Конфигуратор поможет быстро собрать детали по этой категории и сформирует текст,
-              который вы отправите в мессенджер.
+              Конфигуратор поможет быстро собрать детали и сформирует текст, который вы отправите в
+              мессенджер.
             </p>
           </div>
           <Button href={`/configurator?type=${category.slug}`} variant="primary">

@@ -22,8 +22,8 @@ export const publicBusinessProfile = {
   shortDescription:
     'Шары, фотозоны и декор в Орше. Оформление праздников, композиции под заказ и доставка по городу.',
   address: {
-    full: 'Витебская область, Оршанский район, Орша, улица Ивана Черняховского, 55',
-    streetAddress: 'улица Ивана Черняховского, 55',
+    full: 'Витебская область, Оршанский район, Орша, улица Ивана Черняховского',
+    streetAddress: 'улица Ивана Черняховского',
     addressLocality: 'Орша',
     addressRegion: 'Витебская область',
     addressCountry: 'BY',
@@ -42,7 +42,16 @@ export const publicBusinessProfile = {
       'Sunday',
     ] as const,
   },
-  serviceAreas: ['Орша', 'Бабиничи', 'Оршанский район'],
+  serviceAreas: [
+    'Орша',
+    'Бабиничи',
+    'Барань',
+    'Андреевщина',
+    'Дубровно',
+    'Свистелки',
+    'Понизовье',
+    'Оршанский район',
+  ],
 } as const;
 
 export const publicPhones: PublicPhone[] = [
@@ -51,11 +60,9 @@ export const publicPhones: PublicPhone[] = [
 ];
 
 export const publicLinks: PublicLink[] = [
-  { label: 'Сайт', href: site.url, note: 'orsha-shar.by' },
   { label: 'Instagram', href: site.socials.instagram, note: '@orsha_shar' },
   { label: 'Telegram', href: site.socials.telegram, note: '@orshashar' },
   { label: 'OK', href: site.socials.ok, note: 'orsha_shar' },
-  { label: 'VK', href: site.socials.vk, note: 'orsha_shar' },
 ];
 
 export const publicSocialLinks = publicLinks.filter((link) => link.href !== site.url);
@@ -74,21 +81,14 @@ export const publicServiceList = [
 export const publicOrderSteps = [
   'Напишите дату, район, что нужно, желаемые цвета и бюджет.',
   'Согласуем детали: размер, надписи, наполнение, время и адрес.',
-  'Подтвердим заказ и договоримся о доставке или передаче.',
-];
-
-export const publicTrustFacts = [
-  'Публичный адрес компании указан в карточках Google и Яндекс.',
-  'Часы связи и работы указаны в публичных профилях: ежедневно с 8:00 до 20:00.',
-  'На сайте опубликованы рабочие телефоны, почта, Instagram, Telegram и другие профили.',
-  'Каталог и примеры работ доступны на сайте и в открытых социальных профилях.',
+  'Подтвердим заказ и договоримся о доставке.',
 ];
 
 export const aboutFaqs: FaqItem[] = [
   {
     question: 'Где находится Орша Шар?',
     answer:
-      'Публичный адрес компании: Витебская область, Оршанский район, Орша, улица Ивана Черняховского, 55.',
+      'Публичный адрес компании: Витебская область, Оршанский район, Орша, улица Ивана Черняховского.',
   },
   {
     question: 'Когда можно связаться по заказу?',
