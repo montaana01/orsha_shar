@@ -81,7 +81,7 @@ export default async function HomePage() {
       <section className="hero">
         <div className="hero__panel">
           <div className="hero__inner">
-            <h1 className="hero__title">Гелиевые шары, фотозоны и оформление в Орше</h1>
+            <h1 className="hero__title">Гелиевые шары и фотозоны в Орше</h1>
             <p className="hero__subtitle">
               Шары на день рождения, фотозоны, цифры, фонтаны и доставка по городу.
             </p>
