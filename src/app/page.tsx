@@ -3,15 +3,16 @@ import Image from 'next/image';
 import { CategoryGrid } from '@/components/CategoryGrid';
 import { Button } from '@/components/Button';
 import { categories as fallbackCategories } from '@/content/categories';
+import { homeFaqs } from '@/content/seo';
 import { site, telHref } from '@/content/site';
 import { getPublicCategories } from '@/lib/public-data';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const metadata: Metadata = {
-  title: 'Гелиевые и воздушные шары в Орше — оформление и фотозоны',
+  title: 'Гелиевые и воздушные шары в Орше — заказать с доставкой',
   description:
-    'Оформление праздников в Орше: гелиевые шары, фотозоны и композиции, доставка по городу. Подберем оформление под вашу дату, цвета и бюджет.',
+    'Гелиевые и воздушные шары в Орше: фотозоны, фонтаны, цифры, коробки-сюрпризы и оформление праздников с доставкой по городу.',
   alternates: { canonical: '/' },
 };
 
@@ -39,32 +40,14 @@ export default async function HomePage() {
   const faqJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
-    mainEntity: [
-      {
-        '@type': 'Question',
-        name: 'Сколько стоит оформление шарами?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: 'Цена зависит от объема, состава (латекс/фольга), цветов и доставки. Напишите дату, формат и бюджет — предложим варианты.',
-        },
+    mainEntity: homeFaqs.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer,
       },
-      {
-        '@type': 'Question',
-        name: 'Есть ли доставка по Орше?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: 'Да, доставляем по Орше и Оршанскому району. По району доставка возможна за доплату — условия уточним при заказе.',
-        },
-      },
-      {
-        '@type': 'Question',
-        name: 'Можно ли сделать заказ срочно?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: 'Да, если есть свободное окно и материалы в наличии. Лучше написать заранее — так больше вариантов по стилю.',
-        },
-      },
-    ],
+    })),
   };
 
   return (
@@ -72,8 +55,10 @@ export default async function HomePage() {
       <section className="hero">
         <div className="hero__panel">
           <div className="hero__inner">
-            <h1 className="hero__title">Гелиевые шары и фотозоны в Орше</h1>
-            <p className="hero__subtitle">Заказ можно оформить в Instagram/Telegram.</p>
+            <h1 className="hero__title">Гелиевые шары, фотозоны и оформление в Орше</h1>
+            <p className="hero__subtitle">
+              Шары на день рождения, фотозоны, цифры, фонтаны и доставка по городу.
+            </p>
             <div className="hero__actions">
               <a className="btn btn--primary" href={telHref(phone)}>
                 Позвонить
@@ -174,9 +159,9 @@ export default async function HomePage() {
         ) : (
           <>
             <div className="section__head">
-              <h2 className="section__title">Категории</h2>
+              <h2 className="section__title">Что можно заказать в Орше</h2>
               <p className="section__subtitle">
-                Выберите категорию — на странице будут фото и краткое описание.
+                Выберите категорию: на странице будут фото, описание и варианты оформления.
               </p>
             </div>
             <CategoryGrid categories={categories} />
@@ -241,6 +226,21 @@ export default async function HomePage() {
               </Button>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="section__head">
+          <h2 className="section__title">Частые вопросы</h2>
+          <p className="section__subtitle">Коротко о цене, доставке и формате заказа.</p>
+        </div>
+        <div className="grid">
+          {homeFaqs.map((item) => (
+            <div key={item.question} className="panel">
+              <h3 className="panel__title">{item.question}</h3>
+              <p className="muted">{item.answer}</p>
+            </div>
+          ))}
         </div>
       </section>
 
