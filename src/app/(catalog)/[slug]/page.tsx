@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Image from 'next/image';
+import { publicBusinessProfile, publicPhones, publicSocialLinks } from '@/content/business';
 import { site, telHref } from '@/content/site';
 import { categorySeo } from '@/content/seo';
 import { getCategoryImagesBySlug } from '@/lib/data';
@@ -92,10 +93,24 @@ export default async function CategoryPage({ params }: Props) {
     },
     provider: {
       '@type': 'LocalBusiness',
-      name: site.legalName,
+      name: publicBusinessProfile.displayName,
       url: site.url,
-      telephone: site.contacts.phones[0],
+      telephone: publicPhones[0]?.number,
       email: site.contacts.email,
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: publicBusinessProfile.address.streetAddress,
+        addressLocality: publicBusinessProfile.address.addressLocality,
+        addressRegion: publicBusinessProfile.address.addressRegion,
+        addressCountry: publicBusinessProfile.address.addressCountry,
+      },
+      openingHoursSpecification: publicBusinessProfile.openingHours.daysOfWeek.map((day) => ({
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: `https://schema.org/${day}`,
+        opens: publicBusinessProfile.openingHours.opens,
+        closes: publicBusinessProfile.openingHours.closes,
+      })),
+      sameAs: publicSocialLinks.map((link) => link.href),
     },
     image: heroImageUrl,
   };

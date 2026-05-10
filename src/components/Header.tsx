@@ -18,6 +18,8 @@ export function Header({ categories }: { categories: Category[] }) {
   const navItems: NavItem[] = useMemo(
     () => [
       ...categories.map((c) => ({ href: `/${c.slug}`, label: c.title })),
+      { href: '/about', label: 'О компании' },
+      { href: '/delivery', label: 'Доставка и заказ' },
       { href: '/configurator', label: 'Заявка' },
     ],
     [categories],

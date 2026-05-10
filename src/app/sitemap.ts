@@ -7,7 +7,7 @@ export const runtime = 'nodejs';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
-  const staticRoutes = ['', '/configurator', '/inscription', '/privacy'];
+  const staticRoutes = ['', '/about', '/delivery', '/configurator', '/inscription', '/privacy'];
   const categories = await getPublicCategories();
 
   return [

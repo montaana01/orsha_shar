@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { publicBusinessProfile, publicPhones } from '@/content/business';
+import { telHref } from '@/content/site';
 
 export const metadata: Metadata = {
   title: 'Политика конфиденциальности',
@@ -78,6 +80,21 @@ export default function PrivacyPage() {
           По вопросам можно написать на почту:{' '}
           <a href="mailto:orsha.shar@gmail.com">orsha.shar@gmail.com</a>
         </p>
+        <ul>
+          {publicPhones.map((phone) => (
+            <li key={phone.number}>
+              <a href={telHref(phone.number)}>
+                <strong>{phone.label}</strong>: {phone.number}
+              </a>
+            </li>
+          ))}
+          <li>
+            <strong>Адрес:</strong> {publicBusinessProfile.address.full}
+          </li>
+          <li>
+            <strong>Часы работы:</strong> {publicBusinessProfile.openingHours.text}
+          </li>
+        </ul>
       </div>
     </section>
   );
