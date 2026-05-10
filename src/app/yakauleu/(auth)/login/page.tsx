@@ -1,7 +1,12 @@
+import type { Metadata } from 'next';
 import { site } from '@/content/site';
 
-export const metadata = {
+export const metadata: Metadata = {
   title: 'Вход в админку',
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 type Props = { searchParams?: Promise<{ error?: string }> };
