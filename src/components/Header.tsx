@@ -19,6 +19,8 @@ export function Header({ categories }: { categories: Category[] }) {
     () => [
       ...categories.map((c) => ({ href: `/${c.slug}`, label: c.title })),
       { href: '/configurator', label: 'Заявка' },
+      { href: '/about', label: 'О компании' },
+      { href: '/delivery', label: 'Доставка и заказ' },
     ],
     [categories],
   );

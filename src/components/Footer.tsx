@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { publicBusinessProfile } from '@/content/business';
 import { site, telHref } from '@/content/site';
 
 export function Footer() {
@@ -19,6 +20,8 @@ export function Footer() {
             <li>
               <a href={`mailto:${site.contacts.email}`}>{site.contacts.email}</a>
             </li>
+            <li>{publicBusinessProfile.address.addressLocality}</li>
+            <li>{publicBusinessProfile.openingHours.text}</li>
           </ul>
         </div>
 
@@ -30,11 +33,6 @@ export function Footer() {
                 Instagram
               </a>
             </li>
-            {/* <li>
-              <a href={site.socials.vk} target="_blank" rel="noopener noreferrer">
-                VK
-              </a>
-            </li> */}
             <li>
               <a href={site.socials.ok} target="_blank" rel="noopener noreferrer">
                 OK
@@ -62,6 +60,12 @@ export function Footer() {
             </li>
             <li>
               <Link href="/configurator">Конфигуратор</Link>
+            </li>
+            <li>
+              <Link href="/about">О компании</Link>
+            </li>
+            <li>
+              <Link href="/delivery">Доставка и заказ</Link>
             </li>
             <li>
               <Link href="/privacy">Политика конфиденциальности</Link>
