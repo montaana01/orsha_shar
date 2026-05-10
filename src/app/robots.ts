@@ -6,6 +6,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
+      disallow: ['/yakauleu/'],
     },
     sitemap: `${site.url}/sitemap.xml`,
   };
