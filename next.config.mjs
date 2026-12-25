@@ -1,8 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  turbopack: { root: import.meta.dirname },
   reactStrictMode: true,
   poweredByHeader: false,
   images: {
+    qualities: [60, 70, 75],
     // NOTE:
     // - AVIF меньше по размеру, но обычно заметно медленнее кодируется при первом запросе,
     //   особенно на дешёвых VPS.
