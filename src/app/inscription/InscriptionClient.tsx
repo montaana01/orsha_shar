@@ -1,6 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import Link from 'next/link';
 import {
   COLOR_PRESETS,
@@ -369,6 +377,28 @@ type FontOption = {
   source: 'db' | 'fallback';
 };
 
+function subscribeToStorage(update: () => void) {
+  window.addEventListener('storage', update);
+  return () => window.removeEventListener('storage', update);
+}
+
+function useStoredValue(key: string) {
+  return useSyncExternalStore(
+    subscribeToStorage,
+    () => localStorage.getItem(key) ?? '',
+    () => '',
+  );
+}
+
+function getExportSessionId() {
+  const key = 'inscription_session';
+  const existing = localStorage.getItem(key);
+  if (existing) return existing;
+  const id = crypto.randomUUID?.() ?? `sess-${Math.random().toString(36).slice(2, 10)}`;
+  localStorage.setItem(key, id);
+  return id;
+}
+
 export function InscriptionClient({
   fonts,
   colors,
@@ -424,9 +454,9 @@ export function InscriptionClient({
   const defaultColor = colorOptions[0]?.value ?? '#FFFFFF';
 
   const initViews = useMemo(() => {
-    const createLayer = (index: number): TextLayer => ({
-      id: `layer-${Math.random().toString(36).slice(2, 10)}`,
-      name: `Слой ${index}`,
+    const createLayer = (view: string): TextLayer => ({
+      id: `layer-${view}-1`,
+      name: 'Слой 1',
       text: defaultLayerText,
       fontPresetId: defaultFontPresetId,
       fontSizePx: 30,
@@ -436,13 +466,13 @@ export function InscriptionClient({
       pos: { x: CANVAS_PX / 2, y: CANVAS_PX / 2 },
     });
 
-    const main = [createLayer(1)];
-    const front = [createLayer(1)];
-    const right = [createLayer(1)];
-    const back = [createLayer(1)];
-    const left = [createLayer(1)];
-    const foilFront = [createLayer(1)];
-    const foilBack = [createLayer(1)];
+    const main = [createLayer('main')];
+    const front = [createLayer('front')];
+    const right = [createLayer('right')];
+    const back = [createLayer('back')];
+    const left = [createLayer('left')];
+    const foilFront = [createLayer('foil-front')];
+    const foilBack = [createLayer('foil-back')];
     return {
       layersByView: {
         main,
@@ -483,30 +513,23 @@ export function InscriptionClient({
   const [activeLayerIdByView, setActiveLayerIdByView] = useState<Record<string, string>>(
     initViews.activeLayerIdByView,
   );
-  const [clientName, setClientName] = useState<string>('');
-  const [clientContact, setClientContact] = useState<string>('');
-  const [clientModalOpen, setClientModalOpen] = useState<boolean>(true);
+  const storedName = useStoredValue('inscription_client_name');
+  const storedContact = useStoredValue('inscription_client_contact');
+  const [nameDraft, setClientName] = useState<string>();
+  const [contactDraft, setClientContact] = useState<string>();
+  const [modalOverride, setClientModalOpen] = useState<boolean>();
+  const clientName = nameDraft ?? storedName;
+  const clientContact = contactDraft ?? storedContact;
+  const clientModalOpen = modalOverride ?? !(storedName && storedContact);
 
   const [showSafeZone, setShowSafeZone] = useState<boolean>(true);
   const [loadedFont, setLoadedFont] = useState<LoadedFont | null>(null);
-  const [fontCacheVersion, setFontCacheVersion] = useState<number>(0);
-  const [cyrillicStatus, setCyrillicStatus] = useState<{
-    unsupported: string[];
-    mode: 'none' | 'font' | 'browser' | 'unknown';
-  }>({ unsupported: [], mode: 'none' });
-  const [exportSessionId, setExportSessionId] = useState<string | null>(null);
+  const [fontCache, setFontCache] = useState(() => new Map<string, LoadedFont>());
   const [pendingExport, setPendingExport] = useState(false);
   const [pendingFitCenter, setPendingFitCenter] = useState(false);
 
   const textRefs = useRef<Map<string, SVGTextElement>>(new Map());
   const [layerMetrics, setLayerMetrics] = useState<Record<string, LayerMetrics>>({});
-  const [bbox, setBbox] = useState<LayerMetrics>({
-    w: 260,
-    h: 90,
-    offsetX: -130,
-    offsetY: -45,
-  });
-
   const shape = useMemo(() => getShape(product, CANVAS_PX), [product]);
 
   const pxPerCm = useMemo(() => CANVAS_PX / sizeCm, [sizeCm]);
@@ -664,13 +687,6 @@ export function InscriptionClient({
     }
   }, [activeLayerId, activeLayersSnapshot, activeViewKey, applyLayerToState]);
 
-  useEffect(() => {
-    if (activeLayerId || !activeViewLayers.length) return;
-    const first = activeViewLayers[0];
-    setActiveLayerIdByView((prev) => ({ ...prev, [activeViewKey]: first.id }));
-    applyLayerToState(first);
-  }, [activeLayerId, activeViewKey, activeViewLayers, applyLayerToState]);
-
   const selectedFont = useMemo(
     () => fontOptions.find((font) => font.id === fontPresetId) ?? fontOptions[0],
     [fontOptions, fontPresetId],
@@ -688,7 +704,6 @@ export function InscriptionClient({
     return new Map(fontOptions.map((font) => [font.id, font]));
   }, [fontOptions]);
 
-  const fontCacheRef = useRef<Map<string, LoadedFont>>(new Map());
   const fontFaceLoadedRef = useRef<Set<string>>(new Set());
 
   const usedFontIds = useMemo(() => {
@@ -702,49 +717,7 @@ export function InscriptionClient({
   }, [layersByViewSnapshot]);
 
   const activeFontData =
-    fontPresetId === 'uploaded' ? loadedFont : (fontCacheRef.current.get(fontPresetId) ?? null);
-
-  useEffect(() => {
-    if (!fontOptions.length) return;
-    if (fontPresetId !== 'uploaded' && !fontOptions.find((font) => font.id === fontPresetId)) {
-      setFontPresetId(defaultFontPresetId);
-    }
-    setLayersByView((prev) => {
-      let changed = false;
-      const next: Record<string, TextLayer[]> = {};
-      for (const [viewKey, viewLayers] of Object.entries(prev)) {
-        const updated = viewLayers.map((layer) => {
-          if (layer.fontPresetId === 'uploaded') return layer;
-          if (fontOptions.find((font) => font.id === layer.fontPresetId)) return layer;
-          changed = true;
-          return { ...layer, fontPresetId: defaultFontPresetId };
-        });
-        next[viewKey] = updated;
-      }
-      return changed ? next : prev;
-    });
-  }, [defaultFontPresetId, fontOptions, fontPresetId]);
-
-  useEffect(() => {
-    if (!colorOptions.length) return;
-    if (!colorOptions.find((c) => c.value.toLowerCase() === color.toLowerCase())) {
-      setColor(defaultColor);
-    }
-    setLayersByView((prev) => {
-      let changed = false;
-      const next: Record<string, TextLayer[]> = {};
-      for (const [viewKey, viewLayers] of Object.entries(prev)) {
-        const updated = viewLayers.map((layer) => {
-          if (colorOptions.find((c) => c.value.toLowerCase() === layer.color.toLowerCase()))
-            return layer;
-          changed = true;
-          return { ...layer, color: defaultColor };
-        });
-        next[viewKey] = updated;
-      }
-      return changed ? next : prev;
-    });
-  }, [color, colorOptions, defaultColor]);
+    fontPresetId === 'uploaded' ? loadedFont : (fontCache.get(fontPresetId) ?? null);
 
   const cyrillicChars = useMemo(() => {
     const chars = new Set<string>();
@@ -754,11 +727,21 @@ export function InscriptionClient({
     return Array.from(chars);
   }, [text]);
 
+  const unsupportedChars = useMemo(() => {
+    if (activeFontData)
+      return cyrillicChars.filter((ch) => {
+        const glyph = activeFontData.font?.charToGlyph?.(ch);
+        return !glyph || glyph.index === 0;
+      });
+    if (typeof document === 'undefined' || !document.fonts?.check) return [];
+    return cyrillicChars.filter((ch) => !document.fonts.check(`${fontSizePx}px ${fontCss}`, ch));
+  }, [activeFontData, cyrillicChars, fontSizePx, fontCss]);
+
   const cyrillicUnsupportedPreview = useMemo(() => {
-    if (!cyrillicStatus.unsupported.length) return '';
-    const preview = cyrillicStatus.unsupported.slice(0, 12).join(' ');
-    return cyrillicStatus.unsupported.length > 12 ? `${preview}…` : preview;
-  }, [cyrillicStatus.unsupported]);
+    if (!unsupportedChars.length) return '';
+    const preview = unsupportedChars.slice(0, 12).join(' ');
+    return unsupportedChars.length > 12 ? `${preview}…` : preview;
+  }, [unsupportedChars]);
 
   const [isCoarsePointer, setIsCoarsePointer] = useState(false);
 
@@ -769,33 +752,6 @@ export function InscriptionClient({
     update();
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const key = 'inscription_session';
-    let id = window.localStorage.getItem(key);
-    if (!id) {
-      id =
-        typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : `sess-${Math.random().toString(36).slice(2, 10)}`;
-      window.localStorage.setItem(key, id);
-    }
-    setExportSessionId(id);
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const storedName = window.localStorage.getItem('inscription_client_name') ?? '';
-    const storedContact = window.localStorage.getItem('inscription_client_contact') ?? '';
-    if (storedName && storedContact) {
-      setClientName(storedName);
-      setClientContact(storedContact);
-      setClientModalOpen(false);
-    } else {
-      setClientModalOpen(true);
-    }
   }, []);
 
   useEffect(() => {
@@ -834,11 +790,13 @@ export function InscriptionClient({
     }
   }, [fontOptionsById, usedFontIds]);
 
+  const isFontLoaded = useEffectEvent((id: string) => fontCache.has(id));
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       for (const id of usedFontIds) {
-        if (fontCacheRef.current.has(id)) continue;
+        if (isFontLoaded(id)) continue;
         const font = fontOptionsById.get(id);
         const fileUrl = font?.fileUrl;
         if (!fileUrl) continue;
@@ -849,13 +807,13 @@ export function InscriptionClient({
           const opentype = (await import('opentype.js')).default;
           const parsed = opentype.parse(buf) as OpenTypeFont;
           if (cancelled) return;
-          fontCacheRef.current.set(id, {
+          const entry = {
             name: font.label,
             fileName: font.fileName ?? font.label,
             arrayBuffer: buf,
             font: parsed,
-          });
-          setFontCacheVersion((v) => v + 1);
+          };
+          setFontCache((prev) => new Map(prev).set(id, entry));
         } catch {
           // ignore load errors
         }
@@ -865,32 +823,6 @@ export function InscriptionClient({
       cancelled = true;
     };
   }, [fontOptionsById, usedFontIds]);
-
-  useEffect(() => {
-    if (!cyrillicChars.length) {
-      setCyrillicStatus({ unsupported: [], mode: 'none' });
-      return;
-    }
-
-    if (activeFontData) {
-      const unsupported = cyrillicChars.filter((ch) => {
-        const glyph = activeFontData.font?.charToGlyph?.(ch);
-        return !glyph || glyph.index === 0;
-      });
-      setCyrillicStatus({ unsupported, mode: 'font' });
-      return;
-    }
-
-    if (typeof document === 'undefined' || !document.fonts?.check) {
-      setCyrillicStatus({ unsupported: [], mode: 'unknown' });
-      return;
-    }
-
-    const unsupported = cyrillicChars.filter(
-      (ch) => !document.fonts.check(`${fontSizePx}px ${fontCss}`, ch),
-    );
-    setCyrillicStatus({ unsupported, mode: 'browser' });
-  }, [activeFontData, cyrillicChars, fontCss, fontPresetId, fontSizePx]);
 
   // Measure actual bbox (used for geometry and physics)
   useEffect(() => {
@@ -919,34 +851,19 @@ export function InscriptionClient({
       }
       return changed ? next : prev;
     });
-  }, [activeLayersSnapshot, fontCacheVersion]);
+  }, [activeLayersSnapshot, fontCache]);
 
-  useEffect(() => {
-    if (!activeLayerId) return;
-    const next = layerMetrics[activeLayerId];
-    if (!next) return;
-    setBbox((prev) => {
-      if (
-        prev.w === next.w &&
-        prev.h === next.h &&
-        prev.offsetX === next.offsetX &&
-        prev.offsetY === next.offsetY
-      )
-        return prev;
-      return next;
-    });
-  }, [activeLayerId, layerMetrics]);
-
+  const bbox = layerMetrics[activeLayerId] ?? { w: 260, h: 90, offsetX: -130, offsetY: -45 };
   const widthCm = bbox.w / pxPerCm;
   const heightCm = bbox.h / pxPerCm;
 
   const getFontForLayer = useCallback(
     (layer: TextLayer) => {
       if (layer.fontPresetId === 'uploaded') return loadedFont;
-      if (fontCacheVersion === 0) return null;
-      return fontCacheRef.current.get(layer.fontPresetId) ?? null;
+
+      return fontCache.get(layer.fontPresetId) ?? null;
     },
-    [fontCacheVersion, loadedFont],
+    [fontCache, loadedFont],
   );
 
   const estimateLayerSize = useCallback(
@@ -1140,33 +1057,7 @@ export function InscriptionClient({
     [isInsideSafe, shape.cx, shape.cy],
   );
 
-  // Ensure current pos stays valid when geometry changes
-  useEffect(() => {
-    if (drag.current.active) return;
-    setPos((p) => {
-      const next = constrainToSafe(p);
-      if (Math.abs(p.x - next.x) < 0.5 && Math.abs(p.y - next.y) < 0.5) return p;
-      return next;
-    });
-  }, [constrainToSafe]);
-
-  useEffect(() => {
-    if (!pendingFitCenter || !activeLayerId) return;
-    const metrics = layerMetrics[activeLayerId];
-    if (!metrics) return;
-    const target = {
-      x: shape.cx - (metrics.offsetX + metrics.w / 2),
-      y: shape.cy - (metrics.offsetY + metrics.h / 2),
-    };
-    setPos((prev) => {
-      if (Math.abs(prev.x - target.x) < 0.5 && Math.abs(prev.y - target.y) < 0.5) return prev;
-      return target;
-    });
-    setPendingFitCenter(false);
-  }, [activeLayerId, layerMetrics, pendingFitCenter, shape.cx, shape.cy]);
-
-  // Dragging
-  const drag = useRef<{
+  const dragRef = useRef<{
     active: boolean;
     mode: 'move' | 'resize';
     layerId: string;
@@ -1180,6 +1071,28 @@ export function InscriptionClient({
     originX?: number;
     originY?: number;
   }>({ active: false, mode: 'move', layerId: '', dx: 0, dy: 0 });
+
+  // Ensure current pos stays valid when geometry changes
+  useEffect(() => {
+    if (dragRef.current.active) return;
+    setPos((p) => {
+      const next = constrainToSafe(p);
+      if (Math.abs(p.x - next.x) < 0.5 && Math.abs(p.y - next.y) < 0.5) return p;
+      return next;
+    });
+  }, [constrainToSafe]);
+
+  useEffect(() => {
+    if (!pendingFitCenter) return;
+    const node = textRefs.current.get(activeLayerId);
+    if (!node) return;
+    const bounds = node.getBBox();
+    setPos({
+      x: pos.x + shape.cx - bounds.x - bounds.width / 2,
+      y: pos.y + shape.cy - bounds.y - bounds.height / 2,
+    });
+    setPendingFitCenter(false);
+  }, [activeLayerId, pendingFitCenter, pos, shape.cx, shape.cy]);
 
   const pointerToSvg = (evt: React.PointerEvent<SVGGraphicsElement>) => {
     const svg = evt.currentTarget.ownerSVGElement;
@@ -1200,44 +1113,44 @@ export function InscriptionClient({
     if (layerId !== activeLayerId) {
       selectLayer(layerId);
     }
-    drag.current.active = true;
-    drag.current.mode = 'move';
-    drag.current.layerId = layerId;
-    drag.current.dx = p.x - layer.pos.x;
-    drag.current.dy = p.y - layer.pos.y;
+    dragRef.current.active = true;
+    dragRef.current.mode = 'move';
+    dragRef.current.layerId = layerId;
+    dragRef.current.dx = p.x - layer.pos.x;
+    dragRef.current.dy = p.y - layer.pos.y;
     evt.currentTarget.setPointerCapture(evt.pointerId);
   };
 
   const onResizeHandleDown = (evt: React.PointerEvent<SVGGraphicsElement>) => {
     const p = pointerToSvg(evt);
     if (!p) return;
-    drag.current.active = true;
-    drag.current.mode = 'resize';
-    drag.current.layerId = activeLayerId;
-    drag.current.startWidth = Math.max(1, bbox.w);
-    drag.current.startHeight = Math.max(1, bbox.h);
-    drag.current.startFontSize = fontSizePx;
-    drag.current.startOffsetX = bbox.offsetX;
-    drag.current.startOffsetY = bbox.offsetY;
-    drag.current.originX = pos.x + bbox.offsetX;
-    drag.current.originY = pos.y + bbox.offsetY;
+    dragRef.current.active = true;
+    dragRef.current.mode = 'resize';
+    dragRef.current.layerId = activeLayerId;
+    dragRef.current.startWidth = Math.max(1, bbox.w);
+    dragRef.current.startHeight = Math.max(1, bbox.h);
+    dragRef.current.startFontSize = fontSizePx;
+    dragRef.current.startOffsetX = bbox.offsetX;
+    dragRef.current.startOffsetY = bbox.offsetY;
+    dragRef.current.originX = pos.x + bbox.offsetX;
+    dragRef.current.originY = pos.y + bbox.offsetY;
     evt.currentTarget.setPointerCapture(evt.pointerId);
   };
 
   const onPointerMove = (evt: React.PointerEvent<SVGGraphicsElement>) => {
-    if (!drag.current.active) return;
+    if (!dragRef.current.active) return;
     const p = pointerToSvg(evt);
     if (!p) return;
     evt.preventDefault();
 
-    if (drag.current.mode === 'resize') {
-      const originX = drag.current.originX ?? pos.x + bbox.offsetX;
-      const originY = drag.current.originY ?? pos.y + bbox.offsetY;
-      const startWidth = drag.current.startWidth ?? bbox.w;
-      const startHeight = drag.current.startHeight ?? bbox.h;
-      const startFontSize = drag.current.startFontSize ?? fontSizePx;
-      const startOffsetX = drag.current.startOffsetX ?? bbox.offsetX;
-      const startOffsetY = drag.current.startOffsetY ?? bbox.offsetY;
+    if (dragRef.current.mode === 'resize') {
+      const originX = dragRef.current.originX ?? pos.x + bbox.offsetX;
+      const originY = dragRef.current.originY ?? pos.y + bbox.offsetY;
+      const startWidth = dragRef.current.startWidth ?? bbox.w;
+      const startHeight = dragRef.current.startHeight ?? bbox.h;
+      const startFontSize = dragRef.current.startFontSize ?? fontSizePx;
+      const startOffsetX = dragRef.current.startOffsetX ?? bbox.offsetX;
+      const startOffsetY = dragRef.current.startOffsetY ?? bbox.offsetY;
       const nextWidth = Math.max(20, p.x - originX);
       const nextHeight = Math.max(20, p.y - originY);
       const scale = Math.max(nextWidth / startWidth, nextHeight / startHeight);
@@ -1287,7 +1200,7 @@ export function InscriptionClient({
       return;
     }
 
-    const cand = { x: p.x - drag.current.dx, y: p.y - drag.current.dy };
+    const cand = { x: p.x - dragRef.current.dx, y: p.y - dragRef.current.dy };
     const bounded = {
       x: clamp(cand.x, 24, CANVAS_PX - 24),
       y: clamp(cand.y, 24, CANVAS_PX - 24),
@@ -1300,7 +1213,7 @@ export function InscriptionClient({
   };
 
   const onPointerUp = (evt: React.PointerEvent<SVGGraphicsElement>) => {
-    drag.current.active = false;
+    dragRef.current.active = false;
     try {
       evt.currentTarget.releasePointerCapture(evt.pointerId);
     } catch {
@@ -1310,14 +1223,7 @@ export function InscriptionClient({
 
   const clientReady = Boolean(clientName.trim() && clientContact.trim());
 
-  const projectSeed = useMemo(() => {
-    if (clientReady) {
-      return `${clientName.trim().toLowerCase()}|${clientContact.trim().toLowerCase()}`;
-    }
-    if (exportSessionId) return `draft-${exportSessionId}`;
-    return 'draft';
-  }, [clientReady, clientContact, clientName, exportSessionId]);
-
+  const projectSeed = `${clientName.trim().toLowerCase()}|${clientContact.trim().toLowerCase()}`;
   const projectId = useMemo(() => fnv1a(projectSeed), [projectSeed]);
 
   const downloadStamp = useMemo(() => formatDateStamp(new Date()), []);
@@ -1555,6 +1461,18 @@ export function InscriptionClient({
       }
     }
 
+    for (const [view, layers] of Object.entries(resolvedLayersByView)) {
+      resolvedLayersByView[view] = layers.map((layer) => ({
+        ...layer,
+        fontPresetId:
+          layer.fontPresetId === 'uploaded' || fontOptionsById.has(layer.fontPresetId)
+            ? layer.fontPresetId
+            : defaultFontPresetId,
+        color: colorOptions.some((c) => c.value.toLowerCase() === layer.color.toLowerCase())
+          ? layer.color
+          : defaultColor,
+      }));
+    }
     setLayersByView(resolvedLayersByView);
     setActiveLayerIdByView((prev) => ({ ...prev, ...resolvedActiveByView }));
     if (s.product === 'box') {
@@ -1840,18 +1758,10 @@ export function InscriptionClient({
   const canExportFonts = hasMultipleViews ? canExportCurvesAllViews : canExportCurves;
 
   const saveExportToServer = useCallback(async () => {
-    if (!exportSessionId) return;
-    if (!exportAllowed) {
-      if (pendingExport) setPendingExport(false);
-      return;
-    }
-    if (!canExportFonts) {
-      if (!pendingExport) setPendingExport(true);
-      return;
-    }
+    if (!exportAllowed || !canExportFonts || !clientReady) return;
     const payload = buildCurvesPayload();
     if (!payload) return;
-    if (pendingExport) setPendingExport(false);
+
     const { fontId, fontName, color: exportColor } = exportMeta;
     let viewExports: Array<{ view: string; svg: string; dxf: string }> | undefined;
     const primaryView = hasMultipleViews ? activeViewKey : '';
@@ -1868,7 +1778,7 @@ export function InscriptionClient({
 
     try {
       const body = {
-        sessionId: exportSessionId,
+        sessionId: getExportSessionId(),
         projectId,
         product,
         sizeCm,
@@ -1900,11 +1810,11 @@ export function InscriptionClient({
     exportAllowed,
     exportDetails,
     exportMeta,
-    exportSessionId,
+    clientReady,
     exportViewKeys,
     hasMultipleViews,
     layersByViewSnapshot,
-    pendingExport,
+
     product,
     projectId,
     sizeCm,
@@ -1916,18 +1826,20 @@ export function InscriptionClient({
       return;
     }
     if (!exportAllowed) return;
+    if (!canExportFonts) {
+      setPendingExport(true);
+      return;
+    }
     void saveExportToServer();
-  }, [clientReady, exportAllowed, saveExportToServer]);
+  }, [canExportFonts, clientReady, exportAllowed, saveExportToServer]);
 
+  if (pendingExport && (!exportAllowed || !clientReady)) setPendingExport(false);
+
+  const sendPendingExport = useEffectEvent(saveExportToServer);
   useEffect(() => {
     if (!pendingExport || !canExportFonts) return;
-    void saveExportToServer();
-  }, [canExportFonts, pendingExport, saveExportToServer]);
-
-  useEffect(() => {
-    if (exportAllowed || !pendingExport) return;
-    setPendingExport(false);
-  }, [exportAllowed, pendingExport]);
+    void sendPendingExport().finally(() => setPendingExport(false));
+  }, [canExportFonts, pendingExport]);
 
   const viewSuffix = (viewKey: string) => {
     if (viewKey === 'main') return '';
@@ -1963,7 +1875,7 @@ export function InscriptionClient({
     await views.reduce((chain, viewKey) => {
       return chain.then(() => downloadPreviewPngForView(viewKey));
     }, Promise.resolve());
-    void saveExportToServer();
+    handleSaveExport();
   };
 
   const downloadPreviewPng = async () => {
@@ -1973,7 +1885,7 @@ export function InscriptionClient({
       return;
     }
     await downloadPreviewPngForView(activeViewKey);
-    void saveExportToServer();
+    handleSaveExport();
   };
 
   const fitToSafe = () => {
@@ -2510,7 +2422,7 @@ export function InscriptionClient({
               </div>
             ) : null}
 
-            {cyrillicStatus.unsupported.length ? (
+            {unsupportedChars.length ? (
               <div className="notice notice--warn" role="status" style={{ marginTop: 8 }}>
                 Шрифт не поддерживает кириллицу: <b>{cyrillicUnsupportedPreview}</b>. Выберите
                 другой шрифт или загрузите TTF/OTF с нужными символами.

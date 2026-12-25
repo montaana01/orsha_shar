@@ -28,7 +28,7 @@ export function ConfiguratorClient({
   const [budget, setBudget] = useState('');
   const [colors, setColors] = useState('');
   const [notes, setNotes] = useState('');
-  const [copyNotice, setCopyNotice] = useState('');
+  const [copiedText, setCopiedText] = useState('');
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const requiredStatus = useMemo(() => {
@@ -87,9 +87,7 @@ export function ConfiguratorClient({
     return lines.join('\n');
   }, [typeLabel, occasion, formattedDate, timeLabel, location, colors, budget, contact, notes]);
 
-  useEffect(() => {
-    setCopyNotice('');
-  }, [requestText]);
+  const copyNotice = copiedText === requestText ? 'Текст заявки скопирован.' : '';
 
   useEffect(() => {
     return () => {
@@ -112,12 +110,12 @@ export function ConfiguratorClient({
       return;
     }
     await navigator.clipboard.writeText(requestText);
-    setCopyNotice('Текст заявки скопирован.');
+    setCopiedText(requestText);
     if (copyTimeoutRef.current) {
       clearTimeout(copyTimeoutRef.current);
     }
     copyTimeoutRef.current = setTimeout(() => {
-      setCopyNotice('');
+      setCopiedText('');
     }, 2500);
   }
 

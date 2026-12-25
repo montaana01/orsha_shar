@@ -80,6 +80,11 @@ function formatBytes(bytes: number): string {
   return `${value.toFixed(value >= 10 || unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
 }
 
+async function loadDeletedExports() {
+  const items = await getDeletedExports().catch(() => []);
+  return { items, now: Date.now() };
+}
+
 export default async function AdminPage({ searchParams }: Props) {
   const params = (await searchParams) ?? {};
   const activeTab = TABS.find((tab) => tab.id === params.tab) ?? TABS[0];
@@ -93,14 +98,19 @@ export default async function AdminPage({ searchParams }: Props) {
     getColors({ includeHidden: true }).catch(() => []),
     getExports().catch(() => []),
   ]);
-  const [deletedCategories, deletedImages, deletedFonts, deletedColors, deletedExports] =
-    await Promise.all([
-      getDeletedCategories().catch(() => []),
-      getDeletedCategoryImages().catch(() => []),
-      getDeletedFonts().catch(() => []),
-      getDeletedColors().catch(() => []),
-      getDeletedExports().catch(() => []),
-    ]);
+  const [
+    deletedCategories,
+    deletedImages,
+    deletedFonts,
+    deletedColors,
+    { items: deletedExports, now },
+  ] = await Promise.all([
+    getDeletedCategories().catch(() => []),
+    getDeletedCategoryImages().catch(() => []),
+    getDeletedFonts().catch(() => []),
+    getDeletedColors().catch(() => []),
+    loadDeletedExports(),
+  ]);
 
   const categoriesWithImages = await Promise.all(
     categories.map(async (category) => ({
@@ -944,7 +954,7 @@ export default async function AdminPage({ searchParams }: Props) {
                         PRODUCT_LABEL[exp.product as keyof typeof PRODUCT_LABEL] ?? exp.product;
                       const deletedAt = new Date(exp.deletedAt).getTime();
                       const expiresAt = deletedAt + EXPORT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
-                      const msLeft = expiresAt - Date.now();
+                      const msLeft = expiresAt - now;
                       const daysLeft = Math.ceil(msLeft / (24 * 60 * 60 * 1000));
                       const isExpired = msLeft <= 0;
                       return (
